@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "casino-stats"
+version = "0.1.0"
+description = "Statistical analysis and validation for online-casino game simulations"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "numpy>=2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+casino-stats = "casino_stats.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/casino_stats"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

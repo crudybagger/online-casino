@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+stats/.venv/
+
+# C++ / CMake
+simulator/build/
+build/
+*.o
+*.a
+*.so
+
+# Generated data and reports
+data/*
+!data/.gitkeep
+reports/*
+!reports/.gitkeep
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
