@@ -10,8 +10,13 @@ UV := uv
 STATS := $(UV) run --project stats --extra dev
 RUN := ./scripts/run_experiment.sh
 
+DASHBOARD := dashboard
+NPM ?= npm
+DASHBOARD_STAMP := $(DASHBOARD)/node_modules/.package-lock.json
+
 .PHONY: bootstrap build stats-setup test lint-sim \
-	demo demo-slots demo-roulette demo-dice demo-biased clean
+	demo demo-slots demo-roulette demo-dice demo-biased clean \
+	dashboard-install dashboard-dev dashboard-build dashboard-preview
 
 bootstrap: build stats-setup
 
@@ -41,6 +46,21 @@ demo-biased: bootstrap
 	$(RUN) roulette roulette_red_biased --rounds $(ROUNDS) --seed $(SEED) --stake $(STAKE) --bet red --color-weights 1.05,1,1
 	$(RUN) dice dice_house_biased --rounds $(ROUNDS) --seed $(SEED) --stake $(STAKE) --outcome-weights 20,6,14
 
+dashboard-install: $(DASHBOARD_STAMP)
+
+$(DASHBOARD_STAMP): $(DASHBOARD)/package-lock.json
+	$(NPM) ci --prefix $(DASHBOARD)
+	@touch $(DASHBOARD_STAMP)
+
+dashboard-dev: dashboard-install
+	$(NPM) run dev --prefix $(DASHBOARD)
+
+dashboard-build: dashboard-install
+	$(NPM) run build --prefix $(DASHBOARD)
+
+dashboard-preview: dashboard-build
+	$(NPM) run preview --prefix $(DASHBOARD)
+
 clean:
-	rm -rf $(BUILD_DIR)
+	rm -rf $(BUILD_DIR) $(DASHBOARD)/dist
 	rm -f data/*.csv data/*.json reports/*.json reports/*.md

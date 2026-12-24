@@ -19,6 +19,11 @@ data/*
 reports/*
 !reports/.gitkeep
 
+# TypeScript dashboard
+dashboard/node_modules/
+dashboard/dist/
+dashboard/.vite/
+
 # Editors / OS
 .DS_Store
 .idea/

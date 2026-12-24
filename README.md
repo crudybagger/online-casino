@@ -8,33 +8,37 @@ A private research sandbox for studying casino game mathematics, outcome bias, p
 
 ```text
 C++ simulator ──► CSV samples + JSON metadata ──► Python statistics ──► JSON/Markdown reports
-   (game math,       (one row per round)              (RTP, volatility,          (human + machine
-    RNG, bias)                                         win rates, sessions)       readable results)
-                                                                                        │
-                                                                                        ▼
-                                                                     TypeScript dashboard/UI (later)
+   (game math,       (one row per round)              (RTP, volatility,          │
+    RNG, bias)                                         win rates, sessions)       ▼
+                                                                     TypeScript dashboard
+                                                                     (reads report JSON; charts,
+                                                                      filters, comparisons)
 ```
 
 - **`simulator/` — C++20 simulation engine.** Owns game mechanics, RNG, weighted outcomes, paytable evaluation, and sample generation. It knows nothing about statistical inference.
 - **`stats/` — Python statistics package.** Owns descriptive statistics, confidence intervals, session resampling, and report generation. It reads simulator output but never generates game outcomes.
+- **`dashboard/` — TypeScript simulation dashboard.** React + Vite app that consumes `reports/*.json` and renders RTP intervals, KPI cards, return profiles, session outcomes, risk/return scatter, and a comparison matrix. It does not reimplement game math or statistical inference.
 - **`docs/research/` — research baseline.** Hyperparameters, regulatory/player-protection findings, statistical modeling notes, and sources.
 - **`docs/game-models.md` — exact current game definitions.** Equations and default parameters for slots, roulette, and dice.
-- **`docs/architecture.md` — boundaries and extension plan.** How C++, Python, and future TypeScript fit together.
+- **`docs/architecture.md` — boundaries and extension plan.** How C++, Python, and TypeScript fit together.
 
-TypeScript is intentionally not added yet. The planned later layer is an experiment dashboard/UI that reads report JSON; it should not reimplement game math or statistics.
+TypeScript is a presentation layer only: it reads generated report JSON and never recomputes RTP, CIs, or session metrics.
 
 ## Quickstart
 
-Requirements: CMake 3.20+, a C++20 compiler, Python 3.11–3.13 (pinned to 3.12), and [`uv`](https://docs.astral.sh/uv/).
+Requirements: CMake 3.20+, a C++20 compiler, Python 3.11–3.13 (pinned to 3.12), [`uv`](https://docs.astral.sh/uv/), and Node.js 22+ with npm for the dashboard.
 
 ```bash
-make bootstrap      # configure/build C++ simulator + sync Python environment
-make demo           # run 200k fair rounds of slots, roulette, and dice; analyze all three
-make test           # build simulator and run Python test suite
-make demo-biased    # explicit biased configurations for adversarial/house-edge research
+make bootstrap        # configure/build C++ simulator + sync Python environment
+make demo             # run 200k fair rounds of slots, roulette, and dice; analyze all three
+make demo-biased      # explicit biased configurations for adversarial/house-edge research
+make test             # build simulator and run Python test suite
+make dashboard-dev    # install dashboard deps and serve at http://localhost:5173
+make dashboard-build  # produce a self-contained bundle in dashboard/dist/
+make dashboard-preview # preview the production bundle at http://localhost:4173
 ```
 
-Reports are written to `reports/<experiment>.json` and `reports/<experiment>.md`; raw samples and metadata go to `data/`. Both directories are ignored by Git except for `.gitkeep`.
+Reports are written to `reports/<experiment>.json` and `reports/<experiment>.md`; raw samples and metadata go to `data/`. Both directories are ignored by Git except for `.gitkeep`. Run `make demo` and/or `make demo-biased` before opening the dashboard.
 
 Run any experiment directly:
 
@@ -55,6 +59,24 @@ uv run --project stats casino-stats analyze \
   data/slots_fair.csv --meta data/slots_fair.meta.json \
   --json-out reports/slots_fair.json --markdown-out reports/slots_fair.md
 ```
+
+## Simulation dashboard
+
+The dashboard in [`dashboard/`](dashboard/) turns the JSON reports into an interactive observatory:
+
+- **Experiment library** — filter by slots, roulette, or dice, and switch between fair baselines and bias profiles.
+- **Selected-run header and KPIs** — empirical RTP against the configured model, house edge, payout frequency, net win rate, volatility, session profit rate, and max gross win.
+- **RTP vs configured model** — observed RTP with 95% confidence intervals and configured-RTP diamonds across runs.
+- **Session outcomes** — share of simulated sessions ending in profit, loss, or flat, plus bankruptcy and mean ending net.
+- **Net return profile** — per-round return quantiles in multiples of stake.
+- **Risk vs session profit** — scatter of volatility against session profit rate.
+- **Experiment matrix and audit view** — side-by-side metrics, active model parameters, method notes, and sample/metadata provenance.
+
+In development the Vite server reads `reports/*.json` on request through `/api/reports.json`, so the **Refresh data** button picks up new runs without restarting. A production build embeds a snapshot at `dashboard/dist/api/reports.json`; rebuild with `make dashboard-build` after generating new reports.
+
+The dashboard expects one JSON report per experiment. It supports reports without `session_metrics` by showing an empty session panel. The intended flow remains: C++ generates samples, Python computes and validates statistics, TypeScript only presents results.
+
+See [docs/architecture.md](docs/architecture.md) for the data contract and [dashboard/README.md](dashboard/README.md) for dashboard-specific notes.
 
 ## Current game models
 
@@ -84,4 +106,4 @@ See [docs/research/README.md](docs/research/README.md) and [docs/research/source
 2. Add near-miss and loss-disguised-as-win presentation modes for behavioral-harm simulation.
 3. Add variance-reduction methods and sequential RTP monitoring.
 4. Add multi-profile sweeps over RTP, volatility, payout frequency, and session guardrails.
-5. Add a TypeScript experiment dashboard backed by the JSON reports.
+5. Extend the dashboard with profile/sweep views and launch controls backed by the C++ and Python CLIs.

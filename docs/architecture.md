@@ -3,8 +3,8 @@
 ## Current data flow
 
 ```text
-simulator (C++20)                    stats (Python)                       later UI (TypeScript)
-──────────────────                   ──────────────                       ─────────────────────
+simulator (C++20)                    stats (Python)                       dashboard (TypeScript)
+──────────────────                   ──────────────                       ──────────────────────
 game configuration
         │
         ▼
@@ -15,14 +15,16 @@ weighted RNG sampling  ──►  CSV: round,stake,gross_payout,net,outcome
         │                         load + validate samples
         │                         round metrics + CIs
         │                         session resampling
-        │                         JSON + Markdown reports  ─────────────►  dashboard / comparison
+        │                         JSON + Markdown reports  ─────────────►  read reports/*.json
+        │                                                                  charts, filters,
+        │                                                                  comparison matrix
 ```
 
 The boundary is intentionally strict:
 
 - **C++ owns simulation:** RNG, weighted sampling, paytable/bet evaluation, sample rows, model metadata.
 - **Python owns inference and reporting:** it never generates game outcomes or changes model weights. It reads CSV/metadata and computes estimates, intervals, and session behavior.
-- **TypeScript (later) owns presentation/orchestration:** reading report JSON, comparing experiments, charts, and forms. It should call the simulator/statistics tools rather than reimplementing their math.
+- **TypeScript owns presentation/orchestration only:** the dashboard reads report JSON and renders/compares it. It must call the simulator/statistics tools rather than reimplementing their math.
 
 ## Repository layout
 
@@ -41,6 +43,12 @@ online-casino/
 │   │   ├── session.py                # bankroll/session Monte Carlo
 │   │   └── report.py                 # JSON + Markdown rendering
 │   └── tests/
+├── dashboard/                        # React + TypeScript + Vite
+│   ├── src/App.tsx                   # data load, filters, selection, layout
+│   ├── src/types.ts                  # typed report JSON consumption
+│   ├── src/components/               # RTP, session, return, scatter, table, config
+│   ├── vite.config.ts                # reports API middleware + build snapshot
+│   └── README.md
 ├── docs/
 │   ├── research/                     # findings and source notes
 │   ├── game-models.md                # equations and current model definitions
@@ -81,7 +89,26 @@ Written by `--meta-out`:
 
 Python prefers `--expected-rtp` if explicitly supplied, otherwise it reads `theoretical_rtp` from metadata. Mismatches between metadata and CSV rounds/stake are surfaced as report notes.
 
-## Current screens and assumptions
+### Report JSON
+
+Written by `casino-stats analyze` to `reports/<experiment>.json` and consumed by the dashboard:
+
+- `input`: `samples` and `metadata` paths
+- `model`: `game`, `rounds`, `seed`, `stake`, `parameters`, and theoretical RTP/house edge/win-rate values
+- `round_metrics`: empirical RTP, CI bounds, house edge, volatility, payout/net-win rates with intervals, return quantiles, tail multipliers, totals, and RTP delta/z-score
+- `session_metrics` (or `null`): simulated session count, rounds per session, starting bankroll, session profit/loss/flat rates, bankruptcy rate, ending-net quantiles, and mean/median ending net
+- `notes`: assumptions and caveats rendered by the dashboard
+
+The TypeScript types in `dashboard/src/types.ts` mirror this contract.
+
+## Dashboard contract
+
+- **Development:** the Vite middleware in `dashboard/vite.config.ts` serves `/api/reports.json` by reading `reports/*.json` on each request (`Cache-Control: no-store`). The **Refresh data** button re-fetches this endpoint.
+- **Production:** `vite build` emits a static snapshot at `dashboard/dist/api/reports.json`, so the bundle is self-contained. Rebuild after generating or changing reports.
+- **Presentation only:** the dashboard formats and positions values from reports; it does not recompute RTP, confidence intervals, or session behavior. Empty/invalid report files are skipped by the server plugin; an empty reports directory renders a `make demo` prompt.
+- **Experiment labels:** current run names are inferred from filenames (for example `slots_fair` → “Slots · Fair”; a run without `fair` in its name is marked as a bias profile). Profile manifests should eventually carry explicit display names and labels.
+
+## Current modeling assumptions
 
 - **Round-level RTP CI:** normal approximation using per-round return ratios; assumes independent, identically distributed rounds and (for aggregate RTP) constant stake.
 - **Payout/net-win CIs:** Wilson intervals.
@@ -95,7 +122,7 @@ Python prefers `--expected-rtp` if explicitly supplied, otherwise it reads `theo
 2. **More games:** add a game model module in C++ and a matching CLI branch; statistical code should not need game-specific branches except for optional metadata display.
 3. **Presentation/harm modes:** add near-miss/LDW flagging to sample rows and metadata, then compute rates and session effects in Python.
 4. **Sequential monitoring:** Python reads ordered sample batches and runs fixed-window and sequential tests (e.g., SPRT/CUSUM) against the known theoretical RTP.
-5. **TypeScript dashboard:** consumes `reports/*.json`, renders tables/charts, and launches experiments via the existing CLIs.
+5. **Dashboard evolution:** the read-only report dashboard is implemented; next additions are manifest/sweep views and optional launch controls that invoke the existing C++/Python CLIs while keeping all calculations out of TypeScript.
 
 ## Non-goals for this research repo
 
