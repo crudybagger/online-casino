@@ -1,10 +1,21 @@
 package main
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
-// BoardRepository is the aggregate persistence boundary. The in-memory adapter
-// is suitable for development only; a PostgreSQL implementation must make the
-// callback transactional and persist the outbox in that same transaction.
+type BoardAPI interface {
+	CreateGuest(context.Context) (string, BoardState, error)
+	State(context.Context, string) (BoardState, error)
+	PlaceBet(context.Context, string, string, Request) (BoardState, error)
+	TopUp(context.Context, string, string, int) (BoardState, error)
+	Ready(context.Context) error
+	RunSettlementLoop(context.Context, time.Duration)
+}
+
+// BoardRepository is the aggregate persistence boundary. The guest adapter
+// uses it only in development. SQL commands implement BoardAPI directly.
 type BoardRepository interface {
 	WithBoard(context.Context, func(*Board) error) error
 	Ready(context.Context) error

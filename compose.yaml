@@ -1,0 +1,79 @@
+# Private local development stack. Run via scripts/board-stack.sh.
+name: rollroom
+x-database: &database
+  image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -q -h 127.0.0.1 -U postgres"]
+    interval: 2s
+    timeout: 3s
+    retries: 30
+  networks: [data]
+  restart: unless-stopped
+
+x-board: &board
+  image: rollroom-board:dev
+  user: "65532:65532"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [data]
+  depends_on:
+    accounts: {condition: service_healthy}
+    games: {condition: service_healthy}
+    payments: {condition: service_healthy}
+
+x-store: &store
+  ACCOUNTS_DATABASE_URL: "postgres://rollroom:${ACCOUNTS_PASSWORD:?}@accounts:5432/accounts?sslmode=disable"
+  GAMES_DATABASE_URL: "postgres://rollroom:${GAMES_PASSWORD:?}@games:5432/games?sslmode=disable"
+  PAYMENTS_DATABASE_URL: "postgres://rollroom:${PAYMENTS_PASSWORD:?}@payments:5432/payments?sslmode=disable"
+
+services:
+  accounts:
+    <<: *database
+    environment:
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?}
+      MIGRATION_PASSWORD: ${ACCOUNTS_PASSWORD:?}
+      RUNTIME_PASSWORD: ${ACCOUNTS_RUNTIME:?}
+      POSTGRES_DB: accounts
+    volumes: [accounts:/var/lib/postgresql/data]
+  games:
+    <<: *database
+    environment:
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?}
+      MIGRATION_PASSWORD: ${GAMES_PASSWORD:?}
+      RUNTIME_PASSWORD: ${GAMES_RUNTIME:?}
+      POSTGRES_DB: games
+    volumes: [games:/var/lib/postgresql/data]
+  payments:
+    <<: *database
+    environment:
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?}
+      MIGRATION_PASSWORD: ${PAYMENTS_PASSWORD:?}
+      RUNTIME_PASSWORD: ${PAYMENTS_RUNTIME:?}
+      POSTGRES_DB: payments
+    volumes: [payments:/var/lib/postgresql/data]
+  migrate:
+    <<: *board
+    command: ["-migrate", "-grant-runtime"]
+    environment: *store
+    profiles: [migration]
+  board:
+    <<: *board
+    networks: [data, default]
+    environment:
+      ACCOUNTS_DATABASE_URL: "postgres://rollroom_accounts:${ACCOUNTS_RUNTIME:?}@accounts:5432/accounts?sslmode=disable"
+      GAMES_DATABASE_URL: "postgres://rollroom_games:${GAMES_RUNTIME:?}@games:5432/games?sslmode=disable"
+      PAYMENTS_DATABASE_URL: "postgres://rollroom_payments:${PAYMENTS_RUNTIME:?}@payments:5432/payments?sslmode=disable"
+      BOARD_PUBLIC_URL: http://127.0.0.1:${BOARD_PORT:-8091}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    ports: ["127.0.0.1:${BOARD_PORT:-8091}:8080"]
+    restart: unless-stopped
+    stop_grace_period: 20s
+networks:
+  data:
+    internal: true
+volumes:
+  accounts:
+  games:
+  payments:

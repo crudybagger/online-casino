@@ -91,7 +91,7 @@ func (m *prometheusMetrics) RenderPrometheus() string {
 		lines = append(lines, fmt.Sprintf("board_event_publish_total{result=%q} %d", key, m.publishedEvents[key]))
 	}
 	lines = append(lines,
-		"# HELP board_online_players Recently active guest players.",
+		"# HELP board_online_players Recently active players.",
 		"# TYPE board_online_players gauge",
 		fmt.Sprintf("board_online_players %d", m.onlinePlayers),
 	)

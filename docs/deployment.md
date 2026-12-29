@@ -1,4 +1,6 @@
-# Local container and Kubernetes deployment
+# Local guest containers and Kubernetes demo
+
+For the persistent account service, three databases, Stripe sandbox, CI, and private rollout, use the [private board runbook](private-board.md). The instructions below run the guest demo only.
 
 > Research/demo only. This application deliberately includes biased game configurations
 > and a play-credit top-up endpoint. Do not expose it publicly or use it for real money.
@@ -101,12 +103,11 @@ before deploying to a shared network.
 - The board's guest sessions, wallets and rounds are held in memory: **one replica**
   only. Restarts and rollouts erase all state. `Recreate` avoids temporarily running
   two independent boards during updates. Persistence and multi-replica operation
-  require a shared storage implementation not provided here.
+  use the separate deployment in `deploy/`.
 - Prometheus uses `emptyDir` for local/demo monitoring. Collected metrics disappear
   when its pod is replaced; use a PVC and appropriate permissions for durable data.
 - The manifest sets `BOARD_ENV=development` to allow HTTP-only localhost testing.
-  With `BOARD_ENV=production` the board sets Secure cookies; that needs HTTPS and
-  correct origin/TLS handling at the board or a trusted proxy. Do not treat this
+  Production mode requires the three databases, verified TLS and an explicit HTTPS origin. Do not treat this
   example as a production-safe deployment.
 - No frontend-to-board proxy is configured. The React dashboard reads only bundled
   research reports; the board serves its own separate browser page and API.

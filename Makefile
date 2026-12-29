@@ -8,7 +8,7 @@ STAKE ?= 100
 PYTHON ?= 3.12
 UV := uv
 STATS := $(UV) run --project stats --extra dev
-RUN := ./scripts/run_experiment.sh
+RUN := bash ./scripts/run_experiment.sh
 
 DASHBOARD := dashboard
 NPM ?= npm
@@ -70,3 +70,16 @@ dashboard-preview: dashboard-build
 clean:
 	rm -rf $(BUILD_DIR) $(DASHBOARD)/dist
 	rm -f data/*.csv data/*.json reports/*.json reports/*.md
+
+.PHONY: board-integration board-up board-down board-browser
+board-integration:
+	bash scripts/test-board.sh
+
+board-up:
+	bash scripts/board-stack.sh up
+
+board-down:
+	bash scripts/board-stack.sh down
+
+board-browser:
+	python3 scripts/board-browser.py

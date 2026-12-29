@@ -5,9 +5,10 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Rollroom • Game lobby</title>
     <link rel="stylesheet" href="style.css" />
+    <script defer src="account.js"></script>
     <script defer src="app.js"></script>
   </head>
-  <body>
+  <body class="connecting">
     <header>
       <div class="wrap bar">
         <a href="#" class="logo"
@@ -28,7 +29,7 @@
         <button id="wallet" aria-label="Add credits to wallet">
           <i class="coin"></i><span id="balance">—</span><strong>+</strong>
         </button>
-        <button id="avatar" aria-label="Guest profile">
+        <button id="avatar" aria-label="My profile">
           <svg viewBox="0 0 16 16" width="100%" shape-rendering="crispEdges">
             <path
               fill="#262032"
@@ -42,6 +43,33 @@
       </div>
     </header>
     <main class="wrap" id="main">Connecting…</main>
+    <section class="wrap welcome" id="welcome" hidden aria-labelledby="welcome-title">
+      <div class="intro">
+        <span class="tag">RESEARCH LOBBY · 18+</span>
+        <h1 id="welcome-title">Explore the odds.</h1>
+        <p>Try three games with 10,000 free play credits. Compare recent rounds and come back to your saved balance.</p>
+        <div class="postcards" aria-hidden="true">
+          <img src="dice.png" alt=""><img src="roulette.png" alt=""><img src="slots.png" alt="">
+        </div>
+      </div>
+      <article class="access">
+        <h2 id="form-title">Create account</h2>
+        <form id="access-form" method="post">
+          <label>Email address<input name="email" type="email" required autocomplete="username" maxlength="254"></label>
+          <label>Password<input name="password" type="password" autocomplete="new-password" minlength="15" maxlength="128" required aria-describedby="hint"></label>
+          <small id="hint">Use 15 to 128 characters.</small>
+          <fieldset id="consent">
+            <legend>Research terms · v1</legend>
+            <p>This private demo records your email and play history for research. Credits have no cash value. No deposits, withdrawals or prizes.</p>
+            <label><input type="checkbox" name="adult" required> I am at least 18 years old.</label>
+            <label><input type="checkbox" name="terms" required> I agree to the research terms.</label>
+          </fieldset>
+          <p role="alert" id="form-error"></p>
+          <button class="primary" id="continue">Create account</button>
+        </form>
+        <button id="switch-mode" class="link">Already registered? Sign in</button>
+      </article>
+    </section>
     <dialog id="modal">
       <button id="close" aria-label="Close">×</button>
       <section id="content"></section>

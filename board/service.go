@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -208,7 +209,18 @@ func boardState(board *Board, player *Player, now int64) BoardState {
 			online++
 		}
 	}
-	return BoardState{Me: player, Tables: board.tables, Now: now, Online: online}
+	// The HTTP encoder runs outside the repository lock. Return a snapshot
+	// so another request or the settlement loop cannot race with encoding.
+	me := *player
+	me.History = slices.Clone(player.History)
+	tables := make([]*Table, len(board.tables))
+	for i, t := range board.tables {
+		snapshot := *t
+		snapshot.Bets = slices.Clone(t.Bets)
+		snapshot.Recent = slices.Clone(t.Recent)
+		tables[i] = &snapshot
+	}
+	return BoardState{Me: &me, Tables: tables, Now: now, Online: online}
 }
 
 func wagerError(message string) error {

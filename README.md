@@ -15,6 +15,7 @@ C++ simulator ──► CSV samples + JSON metadata ──► Python statistics 
                                                                       filters, comparisons)
 ```
 
+- **`board/` — private play-credit board.** Go serves the onboarding UI and API. Three PostgreSQL databases hold participant accounts, game runs and payment transactions. Optional Stripe report checkout unlocks an aggregate CSV only.
 - **`simulator/` — C++20 simulation engine.** Owns game mechanics, RNG, weighted outcomes, paytable evaluation, and sample generation. It knows nothing about statistical inference.
 - **`stats/` — Python statistics package.** Owns descriptive statistics, confidence intervals, session resampling, and report generation. It reads simulator output but never generates game outcomes.
 - **`dashboard/` — TypeScript simulation dashboard.** React + Vite app that consumes `reports/*.json` and renders RTP intervals, KPI cards, return profiles, session outcomes, risk/return scatter, and a comparison matrix. It does not reimplement game math or statistical inference.
@@ -36,8 +37,12 @@ make test             # build simulator and run Python test suite
 make dashboard-dev    # install dashboard deps and serve at http://localhost:5173
 make dashboard-build  # produce a self-contained bundle in dashboard/dist/
 make dashboard-preview # preview the production bundle at http://localhost:4173
-make board-test       # run board domain and HTTP/API tests (Go 1.22+)
-make board-run        # serve the play-credit board at http://127.0.0.1:8080
+make board-test       # run board domain and HTTP/API tests (Go 1.26+)
+make board-run        # disposable guests on loopback port 8090
+make board-up         # account board and three PostgreSQL stores on loopback port 8091
+make board-browser    # Playwright smoke test against the running stack
+make board-integration # run Go tests under the race detector with PostgreSQL
+make board-down       # stop the Compose stack and retain volumes
 ```
 
 Reports are written to `reports/<experiment>.json` and `reports/<experiment>.md`; raw samples and metadata go to `data/`. Both directories are ignored by Git except for `.gitkeep`. Run `make demo` and/or `make demo-biased` before opening the dashboard.
@@ -45,9 +50,9 @@ Reports are written to `reports/<experiment>.json` and `reports/<experiment>.md`
 Run any experiment directly:
 
 ```bash
-./scripts/run_experiment.sh slots slots_fair --rounds 200000 --seed 42 --stake 100
-./scripts/run_experiment.sh roulette roulette_red_fair --rounds 200000 --seed 42 --bet red
-./scripts/run_experiment.sh dice dice_fair --rounds 200000 --seed 42
+bash ./scripts/run_experiment.sh slots slots_fair --rounds 200000 --seed 42 --stake 100
+bash ./scripts/run_experiment.sh roulette roulette_red_fair --rounds 200000 --seed 42 --bet red
+bash ./scripts/run_experiment.sh dice dice_fair --rounds 200000 --seed 42
 ```
 
 Manual two-stage execution keeps the separation explicit:
@@ -64,12 +69,23 @@ uv run --project stats casino-stats analyze \
 
 ## Multiplayer play-credit board
 
-For separate board/backend and research dashboard/frontend container images,
-Kubernetes manifests, a prebuilt Prometheus server, and deployment prerequisites,
-see [`docs/deployment.md`](docs/deployment.md). These are local research/demo
-deployments, not a production or real-money setup.
+### Persistent account mode
 
-With Go 1.22+ installed, run from the repository root:
+With Docker Compose v2, Make, Bash, curl and OpenSSL, run `make board-up`.
+Open port 8091 on 127.0.0.1, register with an email and passphrase,
+and confirm the adult and research terms. Each account starts with 10,000
+free credits. The profile provides sign-out and, when configured, a Stripe
+checkout (test mode by default) for a USD 5 CSV of the three fair baselines. This download
+never funds the game wallet. No card information reaches the board.
+
+See [private deployment and verification](docs/private-board.md),
+[accounts](board/ACCOUNTS.md), [game storage](board/GAMESDB.md),
+[payments](board/PAYMENTS.md) and [project memory](memory-bank/projectbrief.md).
+The [older demo manifests](docs/deployment.md) run disposable guests.
+
+### Guest mode
+
+With Go 1.26+ and no database or payment environment variables set, run from the repository root:
 
 ```bash
 cd board
@@ -77,11 +93,11 @@ go test ./...
 go run .
 ```
 
-Open http://127.0.0.1:8080 in a normal and a private browser window to play as two guests. Tabs with the same cookie share a wallet. `BOARD_ADDR` overrides the listen address. Each guest starts with 10,000 play credits. The wallet’s **+** button calls a toy top-up endpoint, with no external payment service. Guests, balances and recent results live in one server process and reset on restart.
+Open http://127.0.0.1:8090 in a normal and a private browser window to play as two guests. Tabs with the same cookie share a wallet. `BOARD_ADDR` overrides the listen address. Each guest starts with 10,000 play credits. The wallet’s **+** button calls a toy top-up endpoint, with no external payment service. Guests, balances and recent results live in one server process and reset on restart.
 
-The Go server implements the default models in `docs/game-models.md` independently of the research CLI. Each table draws once per deadline for all players. The server validates and debits one bet per guest per table per round, then credits gross payouts, even if a player leaves. The browser polls the versioned `GET /api/v1/board-state` endpoint every second; `POST /api/v1/bets` and `POST /api/v1/wallet/top-ups` require an `Idempotency-Key` to make retried commands safe. Legacy `/api/state`, `/api/bet`, and `/api/add` aliases remain temporarily available for existing clients.
+The Go server implements the default models in `docs/game-models.md` independently of the research CLI. Each table draws once per deadline for all players. The server validates and debits one bet per player per table per round, then credits gross payouts, even if a player leaves. The browser polls the versioned `GET /api/v1/board-state` endpoint every second; `POST /api/v1/bets` and `POST /api/v1/wallet/top-ups` require an `Idempotency-Key` to make retried commands safe. Legacy `/api/state`, `/api/bet`, and `/api/add` aliases remain temporarily available for existing clients.
 
-The board now has request IDs, structured API errors, origin checks on commands, security headers, graceful shutdown, `GET /healthz`, `GET /readyz`, and a Prometheus-compatible `GET /metrics` endpoint. It still uses an in-memory development adapter and therefore resets on restart. The production PostgreSQL transactional-outbox schema and the Kafka/Prometheus adapter seams are documented in [`board/ARCHITECTURE.md`](board/ARCHITECTURE.md).
+The board now has request IDs, structured API errors, origin checks on commands, security headers, graceful shutdown, `GET /healthz`, `GET /readyz`, and a Prometheus-compatible `GET /metrics` endpoint. See [board architecture](board/ARCHITECTURE.md) for mode selection, durability and event handling.
 
 To add a game, register a `Game` in `board/games.go` with its unique ID, rules, stake limits, duration, allowed picks and draw function. The outcome maps winning picks to gross payout percentages (100 for a push). Supply `board/web/<id>.png` for the card. The lobby, room form, shared timer, settlement and history use the registry automatically. Optional result graphics go in `tiles()` in `board/web/app.js`.
 
