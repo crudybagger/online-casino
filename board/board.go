@@ -29,6 +29,7 @@ type Table struct {
 	Round, End int64
 	Bets       []Bet
 	Recent     []Round
+	Players    int `json:",omitempty"`
 }
 
 type Player struct {

@@ -10,3 +10,7 @@ dashboard/node_modules
 dashboard/dist
 dashboard/.vite
 reports/*.md
+.env*
+**/.env*
+**/*.pem
+**/*.key

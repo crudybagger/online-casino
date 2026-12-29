@@ -38,6 +38,7 @@ function update(id, html) {
   }
 }
 async function sync(action, body) {
+  if (accountRequired && !profile) return;
   if (!action && (busy || pending)) return;
   if (action && pending) return;
   if (action) pending = true;
@@ -61,12 +62,20 @@ async function sync(action, body) {
         : { signal: AbortSignal.timeout(4500) },
     );
     if (res.status === 401) {
+      if (accountRequired) return showAccess(false, "Your session expired. Sign in again.");
+      await postJSON("/api/v1/sessions/guest", {});
       notify("Session expired. Reconnecting…");
       return;
     }
     const next = await res.json();
     if (!res.ok) {
-      throw new Error(next?.error?.message || `Request failed with HTTP ${res.status}`);
+      if (res.status < 500) {
+        const message = next?.error?.message || "Command rejected.";
+        if ($("modal").open) $("modal").close();
+        notify(message);
+        return;
+      }
+      throw new Error(`Request failed with HTTP ${res.status}`);
     }
     if (!action && pending) return;
     if (action === "add" && !next.error) {
@@ -183,7 +192,7 @@ function refreshRoom(t) {
       : "First round in progress",
   );
   update("time", icon("clock") + clock(t));
-  update("round", `Round #${t.Round} · ${bets(t).length} playing`);
+  update("round", `Round #${t.Round} · ${(t.Players ?? bets(t).length)} playing`);
   $("place").disabled = !!bet || offline;
   $("stake").disabled = $("pick").disabled = !!bet;
   update(
@@ -232,16 +241,16 @@ function render() {
           Amount: +$("stake").value,
         });
       };
-    else if (!personalPage) $("filter").onchange = history;
+    else if (!personalPage) $("filter").onchange = renderHistory;
   }
   update("online", `${state.online} online`);
   if (t) return refreshRoom(t);
   if (personalPage) return personal();
   for (const t of state.tables) {
     update(t.ID + "time", icon("clock") + clock(t));
-    update(t.ID + "count", bets(t).length + " playing");
+    update(t.ID + "count", (t.Players ?? bets(t).length) + " playing");
   }
-  history();
+  renderHistory();
 }
 $("wallet").onclick = () => {
   if (!state) return;
@@ -253,13 +262,7 @@ $("wallet").onclick = () => {
   };
   $("modal").showModal();
 };
-$("avatar").onclick = () => {
-  if (!state) return;
-  $("content").innerHTML =
-    `<h2>${state.me.Name}</h2><p>Guest session · ${num(state.me.Balance)} play credits</p><a class="primary" href="#bets" onclick="this.closest('dialog').close()">My bets</a>`;
-  $("modal").showModal();
-};
+$("avatar").onclick = showProfile;
 $("close").onclick = () => $("modal").close();
 window.onhashchange = render;
-sync();
-setInterval(() => sync(), 1000);
+startBoard();
