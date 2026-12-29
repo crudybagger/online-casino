@@ -1,0 +1,12 @@
+.git
+.vscode
+.pytest_cache
+data
+docs
+scripts
+simulator
+stats
+dashboard/node_modules
+dashboard/dist
+dashboard/.vite
+reports/*.md

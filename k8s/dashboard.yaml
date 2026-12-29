@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: casino-dashboard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: casino-dashboard
+  template:
+    metadata:
+      labels:
+        app: casino-dashboard
+    spec:
+      containers:
+        - name: dashboard
+          image: localhost/casino-dashboard:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /api/reports.json
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: nginx-tmp
+              mountPath: /tmp
+      volumes:
+        - name: nginx-tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: casino-dashboard
+spec:
+  # Local demo access only; do not expose this research dashboard publicly.
+  type: NodePort
+  selector:
+    app: casino-dashboard
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      nodePort: 30081

@@ -36,6 +36,8 @@ make test             # build simulator and run Python test suite
 make dashboard-dev    # install dashboard deps and serve at http://localhost:5173
 make dashboard-build  # produce a self-contained bundle in dashboard/dist/
 make dashboard-preview # preview the production bundle at http://localhost:4173
+make board-test       # run board domain and HTTP/API tests (Go 1.22+)
+make board-run        # serve the play-credit board at http://127.0.0.1:8080
 ```
 
 Reports are written to `reports/<experiment>.json` and `reports/<experiment>.md`; raw samples and metadata go to `data/`. Both directories are ignored by Git except for `.gitkeep`. Run `make demo` and/or `make demo-biased` before opening the dashboard.
@@ -59,6 +61,29 @@ uv run --project stats casino-stats analyze \
   data/slots_fair.csv --meta data/slots_fair.meta.json \
   --json-out reports/slots_fair.json --markdown-out reports/slots_fair.md
 ```
+
+## Multiplayer play-credit board
+
+For separate board/backend and research dashboard/frontend container images,
+Kubernetes manifests, a prebuilt Prometheus server, and deployment prerequisites,
+see [`docs/deployment.md`](docs/deployment.md). These are local research/demo
+deployments, not a production or real-money setup.
+
+With Go 1.22+ installed, run from the repository root:
+
+```bash
+cd board
+go test ./...
+go run .
+```
+
+Open http://127.0.0.1:8080 in a normal and a private browser window to play as two guests. Tabs with the same cookie share a wallet. `BOARD_ADDR` overrides the listen address. Each guest starts with 10,000 play credits. The wallet’s **+** button calls a toy top-up endpoint, with no external payment service. Guests, balances and recent results live in one server process and reset on restart.
+
+The Go server implements the default models in `docs/game-models.md` independently of the research CLI. Each table draws once per deadline for all players. The server validates and debits one bet per guest per table per round, then credits gross payouts, even if a player leaves. The browser polls the versioned `GET /api/v1/board-state` endpoint every second; `POST /api/v1/bets` and `POST /api/v1/wallet/top-ups` require an `Idempotency-Key` to make retried commands safe. Legacy `/api/state`, `/api/bet`, and `/api/add` aliases remain temporarily available for existing clients.
+
+The board now has request IDs, structured API errors, origin checks on commands, security headers, graceful shutdown, `GET /healthz`, `GET /readyz`, and a Prometheus-compatible `GET /metrics` endpoint. It still uses an in-memory development adapter and therefore resets on restart. The production PostgreSQL transactional-outbox schema and the Kafka/Prometheus adapter seams are documented in [`board/ARCHITECTURE.md`](board/ARCHITECTURE.md).
+
+To add a game, register a `Game` in `board/games.go` with its unique ID, rules, stake limits, duration, allowed picks and draw function. The outcome maps winning picks to gross payout percentages (100 for a push). Supply `board/web/<id>.png` for the card. The lobby, room form, shared timer, settlement and history use the registry automatically. Optional result graphics go in `tiles()` in `board/web/app.js`.
 
 ## Simulation dashboard
 

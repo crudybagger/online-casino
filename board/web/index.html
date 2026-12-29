@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Rollroom • Game lobby</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a href="#" class="logo"
+          ><svg viewBox="0 0 20 20" width="42" shape-rendering="crispEdges">
+            <path fill="currentColor" d="M3 0H17V2H19V18H17V20H3V18H1V2H3Z" />
+            <path fill="#cc2934" d="M3 2H17V18H3z" />
+            <path fill="#ff524c" d="M3 2H17V15H3z" />
+            <path
+              fill="white"
+              d="M5 4h3v3H5zm7 0h3v3h-3zM9 7.5h2.5v3H9zm-4 3h3v3H5zm7 0h3v3h-3z"
+            /></svg
+          >Rollroom</a
+        >
+        <nav>
+          <a href="#" id="home"><i data-icon="grid"></i>Lobby</a
+          ><a href="#bets" id="bets"><i data-icon="ticket"></i>My bets</a>
+        </nav>
+        <button id="wallet" aria-label="Add credits to wallet">
+          <i class="coin"></i><span id="balance">—</span><strong>+</strong>
+        </button>
+        <button id="avatar" aria-label="Guest profile">
+          <svg viewBox="0 0 16 16" width="100%" shape-rendering="crispEdges">
+            <path
+              fill="#262032"
+              d="M5 3h6v1h2v7h-2v1h2v1h1v3H2v-3h1v-1h2v-1H3V5h2z"
+            />
+            <path fill="#ffbd83" d="M5 7h3V6h1v1h3v3h-2v1H6v-1H5z" />
+            <path fill="#272131" d="M7 8h1v1H7zm4 0h1v1h-1z" />
+            <path fill="#ff524c" d="M5 4h6v1h1v1H4V5h1zm-1 9h8v3H4z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main class="wrap" id="main">Connecting…</main>
+    <dialog id="modal">
+      <button id="close" aria-label="Close">×</button>
+      <section id="content"></section>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

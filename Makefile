@@ -14,7 +14,7 @@ DASHBOARD := dashboard
 NPM ?= npm
 DASHBOARD_STAMP := $(DASHBOARD)/node_modules/.package-lock.json
 
-.PHONY: bootstrap build stats-setup test lint-sim \
+.PHONY: bootstrap build stats-setup test lint-sim board-test board-run \
 	demo demo-slots demo-roulette demo-dice demo-biased clean \
 	dashboard-install dashboard-dev dashboard-build dashboard-preview
 
@@ -29,6 +29,12 @@ stats-setup:
 
 test: build stats-setup
 	$(STATS) pytest
+
+board-test:
+	cd board && go test ./...
+
+board-run:
+	cd board && go run .
 
 demo-slots: bootstrap
 	$(RUN) slots slots_fair --rounds $(ROUNDS) --seed $(SEED) --stake $(STAKE)
